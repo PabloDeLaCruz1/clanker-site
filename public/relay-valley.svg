@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 560" fill="none">
+  <defs>
+    <linearGradient id="twilight" x2="0" y2="1">
+      <stop stop-color="#0b1727"/>
+      <stop offset=".29" stop-color="#2c455c"/>
+      <stop offset=".46" stop-color="#b26b61"/>
+      <stop offset=".6" stop-color="#ff9352"/>
+      <stop offset="1" stop-color="#142b3b"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#ffde80" stop-opacity=".63"/>
+      <stop offset="1" stop-color="#ff7d40" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff8bc"/><stop offset="1" stop-color="#ffaf56"/>
+    </linearGradient>
+    <linearGradient id="fade"><stop stop-color="#090f17"/><stop offset=".8" stop-color="#090f17" stop-opacity="0"/></linearGradient>
+    <pattern id="stars" width="216" height="162" patternUnits="userSpaceOnUse">
+      <path d="M62 24h2m89 47h1m-33 45h2M27 44h1m29 86h1m115-92h1M83 81h1m119 34h1" stroke="#fff5db" stroke-width="1.5"/>
+    </pattern>
+    <path id="fir" d="M0 0l-6 20h3l-9 16h6l-11 20h13v12h8V56h13L6 36h6L3 20h3Z"/>
+    <g id="grove">
+      <use href="#fir" transform="translate(1 14) scale(.65)"/>
+      <use href="#fir" transform="translate(19 1) scale(.97)"/>
+      <use href="#fir" transform="translate(35 11) scale(.72)"/>
+      <use href="#fir" transform="translate(53 6) scale(.94)"/>
+      <use href="#fir" transform="translate(69 24) scale(.62)"/>
+      <use href="#fir" transform="translate(84 13) scale(.81)"/>
+    </g>
+  </defs>
+  <path fill="url(#twilight)" d="M0 0h830v560H0z"/>
+  <path fill="url(#stars)" d="M0 0h830v221H0z"/>
+  <circle cx="469" cy="235" r="295" fill="url(#aura)"/>
+  <circle cx="469" cy="235" r="108" fill="url(#sun)"/>
+  <g stroke="#ffde9b" opacity=".49">
+    <circle cx="469" cy="235" r="126" stroke-dasharray="2 7"/>
+    <circle cx="469" cy="235" r="154" opacity=".5"/>
+    <path d="M469 75v12m0 1v9m-161 138h17m286 0h19"/>
+    <path d="M166 137l189-62M73 172l96-31M625 74l64-27"/>
+  </g>
+  <g fill="#ffc997">
+    <path d="M197 205h188l34 3H131Zm288-13h167l45 3H538ZM267 223h167l-108 5H215ZM416 277h323l-139-7H500Z"/>
+    <path d="M193 169l38-2 13-3 38-2 21 4h22l23 3Zm380-43h117l-83-4Zm-258 61h-79l12-6h40Z" opacity=".7"/>
+  </g>
+  <!-- An imagined valley, not a trace of a game map. -->
+  <path fill="#a95644" d="M0 309l188-24 46 9 78-38 33 6 20-11 54 39 39-9 65 27 69-42 35 9 64-71 41 7 53-53 45 7v395H0Z"/>
+  <path fill="#e89869" d="M271 275l41-19 33 6 20-11 30 22-34-15-6 8-15 1-22 21 5-19Zm305 1 16-10 35 9 64-71 41 7 53-53 45 7-47 3-33 52-14 8-43-15-22 29-28 8-14 34Z"/>
+  <path fill="#614659" d="M0 251l134-27 62 20 32 34 69 9 27 31 20-6 33 3 41 27 49-1 52-27 26 2 64-35 35 9 82-45 38-19 66-10v344H0Z"/>
+  <path fill="#ed8a5b" d="M358 348h171l-43 5-29 7 49 1-160 16 14 7 95 10-105 43-50-10 85-31-87-13 81-15 43-3-15-6Z"/>
+  <path fill="#304052" d="M0 270l64-7 26 19 58 2 19 22 29-8 18 24 47-7 92 30 43 24-75 14 7 38 171-52 68-56 33 6 69-34 64 14 49-40 48-19v320H0Z"/>
+  <g fill="#304052">
+    <use href="#grove" transform="translate(230 297) scale(.45)"/>
+    <use href="#grove" transform="translate(267 310) scale(.5)"/>
+    <use href="#grove" transform="translate(310 324) scale(.4)"/>
+    <use href="#grove" transform="translate(739 251) scale(.6)"/>
+  </g>
+  <!-- Relay station and its tension wires. -->
+  <g stroke="#0b1a29" stroke-width="2" stroke-linejoin="round">
+    <path d="M641 328l19-195 21 195m-35-54h29l-24-54h18l-13-43h9l-12 43 21 54-33 39m5-39 23-54m-28 93h39l-33-39M660 181v-65" stroke-width="4"/>
+    <path d="M585 329l73-172 84 169M638 181h46m-52 39h58m-56-34h52m-56 39h61"/>
+    <path d="M660 118v-16m-9 47h19m-18 4h17" stroke-width="3"/>
+    <path d="M619 219v17m84-17v18" stroke-width="4"/>
+    <path d="M620 228q26 17 46 0t37 0m-83 0Q527 396 350 319M703 228Q747 276 830 235"/>
+    <path d="M545 339v-39l29-18 19 12h24v45Z" fill="#0f2031"/>
+    <path d="m530 307 44-27 24 16h31l-12-9h-28l-16-12Z" fill="#0a1422"/>
+  </g>
+  <path d="M550 313h7v11h-7zm10 0h7v11h-7zm39-9h12v8h-12z" fill="#ffd477"/>
+  <path d="M657 107h6v8h-6zm-5 73h5v4h-5zm11 39h6v5h-6z" fill="#ff7241"/>
+  <g stroke="#ffe6af" stroke-width="2" stroke-linecap="round">
+    <path d="M648 96a18 18 0 0 0 0 26m24-26a18 18 0 0 1 0 26"/>
+    <path d="M639 87a31 31 0 0 0 0 44m42-44a31 31 0 0 1 0 44" opacity=".6"/>
+    <path d="M629 78a45 45 0 0 0 0 62m62-62a45 45 0 0 1 0 62" opacity=".3"/>
+  </g>
+  <path fill="#112331" d="m0 339 102 23 97-12 56 61 59 26 96-55 67-12 52-44 103 4 38-16 63 19 97-59v286H0Z"/>
+  <g fill="#112331">
+    <use href="#grove" transform="translate(443 333) scale(.66)"/>
+    <use href="#grove" transform="translate(695 280) scale(.8)"/>
+    <use href="#grove" transform="translate(759 233) scale(1.2)"/>
+  </g>
+  <path fill="#0a1520" d="M0 379l118 4 180 69 150-19 102-37 146 12 134-57v209H0Z"/>
+  <g fill="#0a1520">
+    <use href="#grove" transform="translate(189 321) scale(1.65)"/>
+    <use href="#grove" transform="translate(484 372) scale(.78)"/>
+    <use href="#grove" transform="translate(620 341) scale(1.2)"/>
+    <use href="#grove" transform="translate(721 255) scale(2)"/>
+  </g>
+  <path fill="#090f17" d="M0 424l142 17 106 38 152 14 118-9 151-38 77-2 84-30v146H0Z"/>
+  <g fill="#090f17">
+    <use href="#grove" transform="translate(57 301) scale(3.1)"/>
+    <use href="#grove" transform="translate(305 405) scale(1.62)"/>
+    <use href="#grove" transform="translate(592 388) scale(1.3)"/>
+    <use href="#grove" transform="translate(697 290) scale(2.9)"/>
+  </g>
+  <path fill="url(#fade)" d="M0 0h339v560H0z"/>
+</svg>

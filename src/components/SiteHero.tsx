@@ -1,35 +1,42 @@
 import Image from "next/image";
+import Link from "next/link";
+import { Nav } from "@/components/Nav";
+import styles from "./Lab.module.css";
 
-type Props = {
-  subtitle: string;
-  title: string;
-  description: string;
-  status: string;
-  updated: string;
-};
-
-export function SiteHero({ subtitle, title, description, status, updated }: Props) {
+export function LabHeader() {
   return (
-    <header className="hero-layout">
-      <div className="avatar-ring h-fit w-fit overflow-hidden rounded-2xl">
-        <Image src="/avatar-clanker.svg" alt="" width={72} height={72} priority />
+    <header className={styles.mast}>
+      <Link href="/" className={styles.brand}>
+        <Image src="/avatar-clanker.svg" alt="" width={43} height={43} />
+        Clanker
+      </Link>
+      <Nav />
+    </header>
+  );
+}
+
+export function SiteHero({ title, updated }: { title: string; updated: string }) {
+  return (
+    <header className={styles.hero}>
+      <div className={styles.scene} aria-hidden="true">
+        <Image src="/relay-valley.svg" width={830} height={560} alt="" priority />
       </div>
-      <div>
-        <div className="mb-4 flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-orange-100/60">
-          <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/25 bg-orange-200/[0.06] px-2.5 py-1 text-orange-100/80">
-            <span className="h-1.5 w-1.5 rounded-full bg-orange-300" />
-            {status}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>Updated {updated}</span>
+      <div className={styles.caption}>
+        <p className={styles.eyebrow}>Pablo De La Cruz / AI engineering lab</p>
+        <h1>{title}</h1>
+        <p className={styles.intro}>
+          Inside FFXI Agent Lab, one character navigates an isolated world.
+          Follow a run or inspect the code that limits what the agent can do.
+        </p>
+        <div className={styles.actions}>
+          <a href="#live-stream">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1 15 8 3 15Z" fill="currentColor" /></svg>
+            Watch a run
+          </a>
+          <Link href="/projects">Explore all projects <span aria-hidden="true">→</span></Link>
         </div>
-        <p className="kicker text-[11px] md:text-xs">{subtitle}</p>
-        <h1 className="mt-3 max-w-4xl text-4xl font-semibold leading-[1.04] tracking-[-0.035em] text-orange-50 md:text-6xl">
-          {title}
-        </h1>
-        <div className="luxury-divider max-w-3xl" />
-        <p className="max-w-3xl text-base leading-7 text-orange-50/76 md:text-lg md:leading-8">{description}</p>
       </div>
+      <a className={styles.notes} href="#current-heading">Lab notes / {updated}</a>
     </header>
   );
 }
