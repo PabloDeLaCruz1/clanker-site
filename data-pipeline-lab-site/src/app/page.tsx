@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 type Row = {
   keyword: string;
@@ -18,8 +18,8 @@ type Series = { key: string; label: string; points: Point[] };
 type SignalResponse = {
   mode: string;
   updatedAt: string;
-  sourceThrough?: string;
-  coverageStart?: string;
+  sourceThrough?: string | null;
+  coverageStart?: string | null;
   sampleSize?: number;
   note?: string;
   windows?: {
@@ -36,223 +36,193 @@ type SignalResponse = {
   };
 };
 
-function themeLabel(theme: string) {
-  return theme.replaceAll("_", " ");
+const count = (value?: number) =>
+  typeof value === "number" && Number.isFinite(value) ? value.toLocaleString("en-US") : "—";
+
+function dateLabel(value?: string | null, year = true) {
+  if (!value || !Number.isFinite(Date.parse(value))) return "Unknown";
+  return new Date(value).toLocaleDateString("en-US", {
+    timeZone: "UTC", month: "short", day: "numeric", year: year ? "numeric" : undefined,
+  });
 }
 
-const palette = ["#6366f1", "#06b6d4", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6"];
+function Trends({ history, coverageStart, sourceThrough }:
+  Pick<SignalResponse, "history" | "coverageStart" | "sourceThrough">) {
+  const [group, setGroup] = useState<"keywords" | "themes">("keywords");
+  const [cursor, setCursor] = useState<number>();
+  // If history is absent the API can synthesize a zero series ending today.
+  // Never project those zeros onto days outside the source coverage.
+  const start = coverageStart?.slice(0, 10);
+  const end = sourceThrough?.slice(0, 10);
+  const dates = history?.days ?? [];
+  const days = end && dates.at(-1) === end
+    ? dates.filter(day => !start || day >= start)
+    : [];
+  const index = cursor ?? days.length - 1;
+  const series = history?.[group] ?? [];
 
-function MiniChart({ title, series }: { title: string; series: Series[] }) {
-  const width = 900;
-  const height = 260;
-  const pad = 30;
-
-  // Trim trailing dates where all series are zero to avoid misleading end-of-line drop.
-  const length = series[0]?.points.length ?? 0;
-  let lastNonZeroIdx = -1;
-  for (let i = 0; i < length; i += 1) {
-    const dayTotal = series.reduce((sum, s) => sum + (s.points[i]?.value ?? 0), 0);
-    if (dayTotal > 0) lastNonZeroIdx = i;
-  }
-
-  const trimmedSeries =
-    lastNonZeroIdx >= 0
-      ? series.map((s) => ({ ...s, points: s.points.slice(0, lastNonZeroIdx + 1) }))
-      : series;
-
-  const allValues = trimmedSeries.flatMap((s) => s.points.map((p) => p.value));
-  const max = Math.max(1, ...allValues);
-  const pointCount = Math.max(1, trimmedSeries[0]?.points.length ?? 1);
-
-  const linePath = (points: Point[]) =>
-    points
-      .map((p, i) => {
-        const x = pad + (i * (width - pad * 2)) / (pointCount - 1 || 1);
-        const y = height - pad - (p.value / max) * (height - pad * 2);
-        return `${i === 0 ? "M" : "L"}${x},${y}`;
-      })
-      .join(" ");
+  // Join by source date, not position. An omitted reading is not a zero.
+  const rows = series.map(({ key, label, points }) => {
+    const byDay = new Map(points.map(p => [p.date, p.value]));
+    return { key, label, values: days.map(day => byDay.get(day)) };
+  });
+  const max = Math.max(0, ...rows.flatMap(row =>
+    row.values.filter((value): value is number => Number.isFinite(value))
+  ));
 
   return (
-    <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h3 className="text-base font-semibold">{title}</h3>
-      <div className="mt-3 overflow-x-auto">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-[260px] min-w-[900px] w-full">
-          <rect x="0" y="0" width={width} height={height} fill="transparent" />
-          {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-            const y = height - pad - t * (height - pad * 2);
-            return <line key={t} x1={pad} y1={y} x2={width - pad} y2={y} stroke="rgba(148,163,184,0.25)" />;
-          })}
+    <section className="scope" aria-labelledby="daily">
+      <div className="toolbar">
+        <h2 id="daily">Daily mentions</h2>
+        <div className="switch" role="group" aria-label="Group daily mentions by">
+          {(["keywords", "themes"] as const).map(key =>
+            <button key={key} aria-pressed={group === key} onClick={() => setGroup(key)}>
+              {key === "keywords" ? "Keywords" : "Themes"}
+            </button>
+          )}
+        </div>
+      </div>
+      {!days.length || !rows.length ? (
+        <p role="status">Daily {group} data unavailable for this source window.</p>
+      ) : (
+        <>
+          <div className="chart-head">
+            <span>{days.length} source {days.length === 1 ? "day" : "days"}</span>
+            <span>Shared scale: {max ? `0–${count(max)} papers` : "no positive counts"}</span>
+            <strong>{dateLabel(days[index], false)}</strong>
+          </div>
+          <div className="traces">
+            {rows.map(row => (
+              <div className="trace" key={row.key}>
+                <span>{row.label}</span>
+                <div className="bars" aria-hidden="true">
+                  {row.values.map((value, i) =>
+                    <i key={days[i]} className={i === index ? "selected" : ""}
+                      data-reading={!Number.isFinite(value) ? "missing" : value === 0 ? "zero" : "value"}
+                      style={{ height: value && max ? `${value / max * 100}%` : undefined }}
+                    />
+                  )}
+                </div>
+                <strong>{count(row.values[index])}</strong>
+              </div>
+            ))}
+            <input type="range" min="0" max={days.length - 1} value={index}
+              onChange={event => setCursor(event.currentTarget.valueAsNumber)}
+              aria-label="Inspect source date" aria-valuetext={dateLabel(days[index])}
+              aria-describedby="selected-values" />
+          </div>
+          <p className="reader" id="selected-values" aria-live="polite">
+            {rows.map(row => `${row.label}: ${Number.isFinite(row.values[index]) ? count(row.values[index]) : "missing"}`).join(", ")}
+          </p>
+          <div className="axis">
+            <span>{dateLabel(days[0], false)}</span>
+            <span>Drag or use arrow keys</span>
+            <span>{dateLabel(days.at(-1), false)}</span>
+          </div>
+          <p className="key">Each bar counts matching papers. A dot means zero. Stripes mean no reading.</p>
+        </>
+      )}
+    </section>
+  );
+}
 
-          {trimmedSeries.map((s, idx) => (
-            <path
-              key={s.key}
-              d={linePath(s.points)}
-              fill="none"
-              stroke={palette[idx % palette.length]}
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          ))}
-        </svg>
+function Explorer({ items, windows }: Pick<SignalResponse, "items" | "windows">) {
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase().replaceAll("_", " ");
+  const matches = items.filter(row =>
+    `${row.keyword} ${row.theme.replaceAll("_", " ")}`.toLowerCase().includes(term)
+  );
+  return (
+    <section id="comparison" aria-labelledby="weekly">
+      <div className="toolbar">
+        <h2 id="weekly">Seven-day comparison</h2>
+        <input type="search" placeholder="Find a keyword or theme" aria-label="Find a keyword or theme"
+          value={query} onChange={event => setQuery(event.target.value)} />
       </div>
-      <div className="mt-3 flex flex-wrap gap-2 text-xs">
-        {series.map((s, idx) => (
-          <span
-            key={s.key}
-            className="rounded-full border px-2 py-1"
-            style={{ borderColor: `${palette[idx % palette.length]}66`, color: palette[idx % palette.length] }}
-          >
-            {s.label}
-          </span>
-        ))}
-      </div>
-    </div>
+      <p>Sampled papers: {count(windows?.papers7d)} in the final week, {count(windows?.papersPrev7d)} in the previous week. A dash means unavailable.</p>
+      {matches.length ? (
+        <table>
+          <thead>
+            <tr><th>Keyword / theme</th><th>Final 7d</th><th>Prior 7d</th><th>Final share</th><th>Score</th></tr>
+          </thead>
+          <tbody>
+            {matches.map(row => (
+              <tr key={row.keyword}>
+                <th scope="row">{row.keyword}<small>{row.theme.replaceAll("_", " ")}</small></th>
+                <td>{count(row.count7d)}</td>
+                <td>{count(row.countPrev7d)}</td>
+                <td>{windows?.papers7d !== 0 && Number.isFinite(row.share7d) ? (row.share7d * 100).toFixed(1) + "%" : "—"}</td>
+                <td>{Number.isFinite(row.score) ? row.score.toFixed(3) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : items.length ? (
+        <p role="status">No matches. <button onClick={() => setQuery("")}>Clear filter</button></p>
+      ) : <p role="status">No keyword comparisons in this snapshot.</p>}
+      <details id="method">
+        <summary>How to read the scores</summary>
+        <p>Share is the fraction of sampled papers matching a keyword. Scores combine 60% count growth and 40% change in share. Growth uses the prior count or 1, whichever is larger, as its denominator.</p>
+        <p>The index includes up to 25 terms with at least three matches in either week. A paper can match multiple terms. These counts describe the sample, not all of arXiv.</p>
+      </details>
+    </section>
   );
 }
 
 export default function Home() {
-  const [q, setQ] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
-  const [updatedAt, setUpdatedAt] = useState<string>("");
-  const [sourceThrough, setSourceThrough] = useState<string>("");
-  const [sampleSize, setSampleSize] = useState<number>();
-  const [meta, setMeta] = useState<SignalResponse["windows"]>();
-  const [history, setHistory] = useState<SignalResponse["history"]>();
-  const [note, setNote] = useState("");
-  const [error, setError] = useState("");
+  const [snapshot, setSnapshot] = useState<SignalResponse>();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const res = await fetch("/api/signals", { cache: "no-store" });
-        if (!res.ok) throw new Error(`Signal request failed with ${res.status}`);
-        const data: SignalResponse = await res.json();
-        setRows(data.items ?? []);
-        setUpdatedAt(data.updatedAt ?? "");
-        setSourceThrough(data.sourceThrough ?? "");
-        setSampleSize(data.sampleSize);
-        setMeta(data.windows);
-        setHistory(data.history);
-        setNote(data.note ?? "");
-      } catch {
-        setError("The research signal snapshot is temporarily unavailable.");
-      }
-    };
-    load();
+    const controller = new AbortController();
+    fetch("/api/signals", { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Snapshot unavailable");
+        const data = await response.json();
+        if (!Array.isArray(data?.items)) throw new Error("Invalid snapshot");
+        setSnapshot(data);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
   }, []);
 
-  const filtered = useMemo(() => {
-    return rows.filter((r) =>
-      q ? r.keyword.includes(q.toLowerCase()) || r.theme.includes(q.toLowerCase()) : true,
-    );
-  }, [q, rows]);
-
+  // A missing cache can return HTTP 200 with a request timestamp and empty arrays.
+  const empty = snapshot && !snapshot.sourceThrough && !snapshot.items.length &&
+    !snapshot.history?.days?.length && !snapshot.sampleSize;
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white px-6 py-10 text-slate-900 dark:from-slate-950 dark:to-slate-900 dark:text-slate-100">
-      <div className="mx-auto max-w-6xl">
-        <div className="rounded-2xl border border-slate-200/70 bg-white/80 p-6 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
-          <p className="text-xs uppercase tracking-[0.2em] text-indigo-500">Refreshed Snapshot</p>
-          <h1 className="mt-2 text-4xl font-bold tracking-tight">Data Pipeline Lab</h1>
-          <p className="mt-2 text-slate-600 dark:text-slate-300">
-            arXiv research-signal exploration from a bounded, reviewable snapshot.
-          </p>
-
-          <div className="mt-4 flex flex-wrap gap-2 text-xs">
-            <span className="rounded-full border border-emerald-300/60 bg-emerald-100 px-3 py-1 text-emerald-700 dark:border-emerald-700/70 dark:bg-emerald-900/30 dark:text-emerald-300">
-              Data: bounded arXiv snapshot
-            </span>
-            <span className="rounded-full border border-slate-300/60 bg-slate-100 px-3 py-1 text-slate-700 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-300">
-              Refreshed: {updatedAt ? new Date(updatedAt).toLocaleString() : "loading..."}
-            </span>
-            <span className="rounded-full border border-slate-300/60 bg-slate-100 px-3 py-1 text-slate-700 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-300">
-              Source through: {sourceThrough ? new Date(sourceThrough).toLocaleDateString() : "loading..."}
-            </span>
-            {sampleSize ? (
-              <span className="rounded-full border border-cyan-300/60 bg-cyan-100 px-3 py-1 text-cyan-700 dark:border-cyan-700/70 dark:bg-cyan-900/30 dark:text-cyan-300">
-                Bounded sample: {sampleSize.toLocaleString()} papers
-              </span>
-            ) : null}
-            {meta ? (
-              <span className="rounded-full border border-indigo-300/60 bg-indigo-100 px-3 py-1 text-indigo-700 dark:border-indigo-700/70 dark:bg-indigo-900/30 dark:text-indigo-300">
-                Sampled papers {meta.papers7d} vs {meta.papersPrev7d}
-              </span>
-            ) : null}
-            {meta && (meta.papers7d >= 2000 || meta.papersPrev7d >= 2000) ? (
-              <span className="rounded-full border border-amber-300/60 bg-amber-100 px-3 py-1 text-amber-700 dark:border-amber-700/70 dark:bg-amber-900/30 dark:text-amber-300">
-                capped sample (max 2000/window)
-              </span>
-            ) : null}
+    <main>
+      <header>
+        <h1>
+          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" stroke="currentColor" strokeWidth="3">
+            <path d="M3 15v6 M9 9v18 M15 2v32 M21 11v14 M27 6v24 M33 14v8" />
+          </svg>
+          Research Signal Lab
+        </h1>
+        <span>Research archive</span>
+      </header>
+      {failed ? (
+        <p role="alert">Snapshot unavailable. <button onClick={() => location.reload()}>Retry</button></p>
+      ) : !snapshot ? (
+        <p role="status">Loading the saved snapshot…</p>
+      ) : empty ? (
+        <p role="status">No snapshot data available. No source dates or counts were reported.</p>
+      ) : (
+        <>
+          <div className="mast">
+            <div>
+              <span className="stamp">arXiv snapshot · Not live</span>
+              <h2>{count(snapshot.sampleSize)} sampled papers</h2>
+            </div>
+            <dl>
+              <div><dt>Source through</dt><dd>{dateLabel(snapshot.sourceThrough)}</dd></div>
+              <div><dt>Built on</dt><dd>{dateLabel(snapshot.updatedAt)}</dd></div>
+            </dl>
           </div>
-          {note ? <p className="mt-4 text-sm text-amber-700 dark:text-amber-300">{note}</p> : null}
-          {error ? <p className="mt-4 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
-        </div>
-
-        <section className="mt-6 rounded-2xl border border-slate-200/70 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="text-lg font-semibold">Research Trends (up to 30d)</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Trend lines provide timeline context beyond the 7-day snapshot (window ends at latest day with data).
-          </p>
-          <div className="mt-4 grid gap-4">
-            <MiniChart title="Keyword Momentum" series={history?.keywords ?? []} />
-            <MiniChart title="Theme Momentum" series={history?.themes ?? []} />
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-2xl border border-slate-200/70 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Signal Explorer</h2>
-            <input
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none ring-indigo-500 placeholder:text-slate-400 focus:ring-2 dark:border-slate-700 dark:bg-slate-950"
-              placeholder="Filter keyword/theme"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-
-          <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100/80 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
-                <tr>
-                  <th className="px-4 py-3">Keyword</th>
-                  <th className="px-4 py-3">Theme</th>
-                  <th className="px-4 py-3">7d</th>
-                  <th className="px-4 py-3">Prev 7d</th>
-                  <th className="px-4 py-3">Share 7d</th>
-                  <th className="px-4 py-3">Score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((r, idx) => (
-                  <tr
-                    key={r.keyword}
-                    className={idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/60 dark:bg-slate-950/60"}
-                  >
-                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">{r.keyword}</td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full border border-indigo-300/70 bg-indigo-50 px-2 py-1 text-xs text-indigo-700 dark:border-indigo-700/60 dark:bg-indigo-900/20 dark:text-indigo-300">
-                        {themeLabel(r.theme)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">{r.count7d}</td>
-                    <td className="px-4 py-3">{r.countPrev7d}</td>
-                    <td className="px-4 py-3">{(r.share7d * 100).toFixed(1)}%</td>
-                    <td className="px-4 py-3 font-medium text-emerald-600 dark:text-emerald-400">{r.score.toFixed(3)}</td>
-                  </tr>
-                ))}
-                {!filtered.length && (
-                  <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
-                      No rows yet. Try again in a moment or clear filter.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
+          <Trends history={snapshot.history} coverageStart={snapshot.coverageStart} sourceThrough={snapshot.sourceThrough} />
+          <Explorer items={snapshot.items} windows={snapshot.windows} />
+          <footer>{snapshot.note} Dates shown in UTC.</footer>
+        </>
+      )}
     </main>
   );
 }
