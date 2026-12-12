@@ -1,55 +1,46 @@
 import Link from "next/link";
 import type { Project } from "@/lib/projects";
+import styles from "./Lab.module.css";
 
-const statusClass: Record<Project["status"], string> = {
-  Active: "status-live",
-  Live: "status-live",
-  Reviving: "status-reviving",
-  "Live prototype": "status-live",
-  "Snapshot prototype": "status-live",
-  "Historical prototype": "status-local",
-};
+export function projectAnchor(project: Project) {
+  return project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
 
-export function ProjectCard({ project }: { project: Project }) {
+export function ProjectCard({ project, index }: { project: Project; index: number }) {
+  const destination = project.external
+    ? project.href.startsWith("https://github.com/") ? "View source" : "Open demo"
+    : "Build log";
   const content = (
     <>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className={`status-pill ${statusClass[project.status]}`}>{project.status}</p>
-          <h3 className="mt-4 text-xl font-semibold tracking-tight text-orange-50">{project.title}</h3>
+      <div className={styles.name}>
+        <div className={styles.label}>
+          <span>{String(index + 1).padStart(2, "0")}</span> {project.status}
         </div>
-        <span aria-hidden="true" className="project-arrow">
-          {project.external ? "↗" : "→"}
-        </span>
+        <h3>{project.title}</h3>
+        <ul aria-label={`${project.title} technologies`}>
+          {project.stack.map((item) => <li key={item}>{item}</li>)}
+        </ul>
       </div>
-      <p className="mt-3 text-sm leading-6 text-orange-50/72">{project.description}</p>
-      <p className="mt-5 border-l border-orange-300/30 pl-3 text-xs leading-5 text-orange-100/62">
-        {project.evidence}
-      </p>
-      <ul aria-label={`${project.title} technologies`} className="mt-5 flex flex-wrap gap-2">
-        {project.stack.map((item) => (
-          <li className="tech-pill" key={item}>
-            {item}
-          </li>
-        ))}
-      </ul>
+      <div className={styles.description}>
+        <p>{project.description}</p>
+        <p>{project.evidence}</p>
+      </div>
+      <span className={styles.destination}>
+        {destination}
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d={project.external ? "M4 16 16 4M5 4h11v11" : "M2 10H18M11 3l7 7-7 7"} stroke="currentColor" strokeWidth="1.8"/>
+        </svg>
+      </span>
     </>
   );
+  const props = { id: projectAnchor(project), className: styles.entry };
 
-  const className = "project-card premium-link";
-
-  if (project.external) {
-    return (
-      <a className={className} href={project.href} rel="noopener noreferrer" target="_blank">
-        {content}
-        <span className="sr-only"> (opens in a new tab)</span>
-      </a>
-    );
-  }
-
-  return (
-    <Link className={className} href={project.href}>
+  return project.external ? (
+    <a {...props} href={project.href} rel="noopener noreferrer" target="_blank">
       {content}
-    </Link>
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  ) : (
+    <Link {...props} href={project.href}>{content}</Link>
   );
 }

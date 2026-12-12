@@ -1,11 +1,13 @@
 ---
 title: "Build Log"
-updated: "2026-07-31"
+updated: "2026-12-12"
 ---
 
 GitHub-style ship log for `clanker-site`.
 
 ## Commit timeline
+
+- `project atlas` — Add an illustrated landing page, direct project jumps and explicit source, demo and build-log destinations; label the July verification snapshot as historical
 
 - `uploads playlist fallback` — Always render YouTube's documented uploads-playlist player so the newest channel stream remains watchable when regional live metadata cannot be resolved
 - `regional live fallback` — Resolve recent channel-feed entries individually when YouTube's regional `/live` response omits active-broadcast markers
