@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 type Urgency = "low" | "medium" | "high";
 
@@ -67,55 +67,76 @@ function suggestFirstStep(industry: string) {
   return map[industry] ?? "Automate intake normalization + first action checklist.";
 }
 
+const example: FormState = {
+  ...initialState,
+  fullName: "Marin Sample",
+  email: "marin@example.com",
+  companyName: "Pine & Paper Studio",
+  industry: "Consulting",
+  teamSize: "2-10",
+  currentWorkflow: "After each discovery call, we copy notes into a spreadsheet and draft a proposal by hand.",
+  biggestBottleneck: "We retype the same project details in three places.",
+  desiredOutcome: "Give each project lead a draft proposal to review the same day.",
+};
+
+const prompts = [
+  { key: "currentWorkflow", label: "How does it work today?", min: 20, hint: "Walk through the steps, from the first request to the handoff." },
+  { key: "biggestBottleneck", label: "Where does it slow down?", min: 10, hint: "Which task causes the most waiting or rework?" },
+  { key: "desiredOutcome", label: "What would success look like?", min: 10, hint: "Describe one change you could check." },
+] as const;
+
+const industries = ["Legal", "Healthcare", "Finance", "Real Estate", "E-commerce", "Consulting", "Other"];
+
+function validate(state: FormState, step: number): Errors {
+  const errors: Errors = {};
+  if (step === 1) {
+    for (const { key, min } of prompts) {
+      if (clean(state[key]).length < min) errors[key] = "Enter at least " + min + " characters.";
+    }
+    if (!state.industry) errors.industry = "Select an industry.";
+  } else {
+    if (clean(state.fullName).length < 2) errors.fullName = "Use at least two characters.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean(state.email))) errors.email = "Enter a valid sample email.";
+    if (!state.consent) errors.consent = "Confirm the simulated permission to continue.";
+  }
+  return errors;
+}
+
 export default function Home() {
   const [form, setForm] = useState<FormState>(initialState);
+  const [step, setStep] = useState(1);
   const [errors, setErrors] = useState<Errors>({});
-  const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<IntakeResult | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const impact = useMemo(() => {
-    if (!result) return null;
-    const urgency = form.urgency;
-    if (urgency === "high") return "Estimated impact: 4–8 hours saved per week.";
-    if (urgency === "medium") return "Estimated impact: 2–5 hours saved per week.";
-    return "Estimated impact: 1–3 hours saved per week.";
-  }, [result, form.urgency]);
-
-  function validate(state: FormState): Errors {
-    const e: Errors = {};
-    if (clean(state.fullName).length < 2) e.fullName = "Name must be at least 2 characters.";
-    if (!/^\S+@\S+\.\S+$/.test(clean(state.email))) e.email = "Enter a valid email.";
-    if (!state.industry) e.industry = "Select an industry.";
-    if (clean(state.currentWorkflow).length < 20) e.currentWorkflow = "Describe current workflow (min 20 chars).";
-    if (clean(state.biggestBottleneck).length < 10) e.biggestBottleneck = "Describe bottleneck (min 10 chars).";
-    if (clean(state.desiredOutcome).length < 10) e.desiredOutcome = "Describe desired outcome (min 10 chars).";
-    if (!state.consent) e.consent = "Consent required for follow-up.";
-    return e;
+  function edit<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm({ ...form, [key]: value });
+    setErrors({ ...errors, [key]: undefined });
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (submitting) return;
-    const v = validate(form);
-    setErrors(v);
-    if (Object.keys(v).length) return;
+  function go(next: number) {
+    setStep(next);
+    setErrors({});
+    setResult(null);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
 
-    setSubmitting(true);
-    await new Promise((r) => setTimeout(r, 600));
+  function advance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const problems = validate(form, step);
+    setErrors(problems);
+    if (Object.keys(problems).length) {
+      const section = event.currentTarget;
+      requestAnimationFrame(() => section.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
+    if (step === 1) return go(2);
 
     const payload = {
       submittedAt: new Date().toISOString(),
       source: "client-intake-form-v0",
-      contact: {
-        name: clean(form.fullName),
-        email: clean(form.email),
-        phone: clean(form.phone),
-      },
-      company: {
-        name: clean(form.companyName),
-        industry: form.industry,
-        size: form.teamSize,
-      },
+      contact: { name: clean(form.fullName), email: clean(form.email), phone: clean(form.phone) },
+      company: { name: clean(form.companyName), industry: form.industry, size: form.teamSize },
       request: {
         currentWorkflow: clean(form.currentWorkflow),
         biggestBottleneck: clean(form.biggestBottleneck),
@@ -124,142 +145,188 @@ export default function Home() {
       },
       consent: form.consent,
     };
-
     setResult({
       payload,
-      problem: clean(form.biggestBottleneck),
-      outcome: clean(form.desiredOutcome),
+      problem: payload.request.biggestBottleneck,
+      outcome: payload.request.desiredOutcome,
       firstStep: suggestFirstStep(form.industry),
     });
-    setSubmitting(false);
+    setStep(3);
+    requestAnimationFrame(() => heading.current?.focus());
   }
 
-  const input =
-    "mt-1 w-full rounded-lg border border-black/15 bg-white p-2.5 text-sm text-black outline-none focus:border-black/40";
+  function field(key: keyof FormState) {
+    return {
+      id: key,
+      "aria-invalid": Boolean(errors[key]),
+      "aria-describedby": errors[key] ? key + "-error" : undefined,
+    };
+  }
+
+  function error(key: keyof FormState) {
+    return errors[key] && <span className="error" id={key + "-error"}>{errors[key]}</span>;
+  }
 
   return (
-    <main
-      className="mx-auto max-w-5xl px-6 py-10"
-      data-deployment-marker="intake-revival-2026-07-26"
-    >
-      <p className="mb-3 text-xs font-medium uppercase tracking-[0.18em] text-black/55">
-        Prototype · local-only processing
-      </p>
-      <h1 className="text-3xl font-bold">Workflow Client Intake (v0)</h1>
-      <p className="mt-2 text-black/70">
-        Capture → Decide → Execute demo form with validation and normalized output. Nothing entered
-        here is transmitted or stored.
-      </p>
-
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-black/10 p-5">
+    <>
+      <header>
+        <div className="frame bar">
+          <div className="brand">
+            <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+              <rect width="34" height="34" rx="8" fill="currentColor"/>
+              <path d="M8 10H22A4 4 0 0 1 22 18H12A4 4 0 0 0 12 26H20M18 22L22 26 18 30" fill="none" stroke="white" strokeWidth="2.5" transform="translate(0 -2)"/>
+              <circle cx="8" cy="8" r="3" fill="#ffe381"/>
+            </svg>
+            Workflow intake
+          </div>
+          <span className="stamp">Local prototype</span>
+        </div>
+      </header>
+      <main className="frame" data-deployment-marker="intake-revival-2026-07-26">
+        <div className="hero">
           <div>
-            <label className="text-sm font-medium">Full Name *</label>
-            <input className={input} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
-            {errors.fullName && <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>}
+            <h1>Build a workflow brief.</h1>
+            <p>Use fictional details. Nothing is sent, and no one will be contacted.</p>
           </div>
-
-          <div>
-            <label className="text-sm font-medium">Work Email *</label>
-            <input className={input} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
-          </div>
-
-          <div>
-            <label className="text-sm font-medium">Industry *</label>
-            <select className={input} value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })}>
-              <option value="">Select</option>
-              {[
-                "Legal",
-                "Healthcare",
-                "Finance",
-                "Real Estate",
-                "E-commerce",
-                "Consulting",
-                "Other",
-              ].map((x) => (
-                <option key={x} value={x}>{x}</option>
-              ))}
-            </select>
-            {errors.industry && <p className="mt-1 text-xs text-red-600">{errors.industry}</p>}
-          </div>
-
-          <div>
-            <label className="text-sm font-medium">Current Workflow *</label>
-            <textarea className={input} rows={3} value={form.currentWorkflow} onChange={(e) => setForm({ ...form, currentWorkflow: e.target.value })} />
-            {errors.currentWorkflow && <p className="mt-1 text-xs text-red-600">{errors.currentWorkflow}</p>}
-          </div>
-
-          <div>
-            <label className="text-sm font-medium">Biggest Bottleneck *</label>
-            <textarea className={input} rows={2} value={form.biggestBottleneck} onChange={(e) => setForm({ ...form, biggestBottleneck: e.target.value })} />
-            {errors.biggestBottleneck && <p className="mt-1 text-xs text-red-600">{errors.biggestBottleneck}</p>}
-          </div>
-
-          <div>
-            <label className="text-sm font-medium">Desired Outcome *</label>
-            <textarea className={input} rows={2} value={form.desiredOutcome} onChange={(e) => setForm({ ...form, desiredOutcome: e.target.value })} />
-            {errors.desiredOutcome && <p className="mt-1 text-xs text-red-600">{errors.desiredOutcome}</p>}
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="text-sm font-medium">Company Name</label>
-              <input className={input} value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} />
-            </div>
-            <div>
-              <label className="text-sm font-medium">Team Size</label>
-              <select className={input} value={form.teamSize} onChange={(e) => setForm({ ...form, teamSize: e.target.value })}>
-                <option value="">Select</option>
-                {["1", "2-10", "11-50", "51-200", "200+"].map((x) => <option key={x}>{x}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="text-sm font-medium">Phone</label>
-              <input className={input} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            </div>
-            <div>
-              <label className="text-sm font-medium">Urgency</label>
-              <select className={input} value={form.urgency} onChange={(e) => setForm({ ...form, urgency: e.target.value as Urgency })}>
-                {(["low", "medium", "high"] as Urgency[]).map((x) => <option key={x} value={x}>{x}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
-            I consent to follow-up communication.
-          </label>
-          {errors.consent && <p className="-mt-2 text-xs text-red-600">{errors.consent}</p>}
-
-          <button disabled={submitting} className="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-60">
-            {submitting ? "Submitting..." : "Submit Intake"}
-          </button>
-        </form>
-
-        <section className="space-y-4 rounded-xl border border-black/10 p-5">
-          <h2 className="text-xl font-semibold">Demo Output</h2>
-          {!result ? (
-            <p className="text-black/60">Submit the form to see normalized JSON + action summary.</p>
+          {step === 1 && JSON.stringify(form) === JSON.stringify(initialState) ? (
+            <button className="secondary" onClick={() => { setForm(example); go(1); }}>Try a sample workflow</button>
           ) : (
-            <>
-              <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Intake received ✅</div>
-              <div className="rounded-lg bg-black/[0.03] p-3 text-sm">
-                <p><strong>Problem:</strong> {result.problem}</p>
-                <p className="mt-1"><strong>Target outcome:</strong> {result.outcome}</p>
-                <p className="mt-1"><strong>Suggested first step:</strong> {result.firstStep}</p>
-                <p className="mt-2 font-medium">{impact}</p>
-              </div>
-              <pre className="max-h-[420px] overflow-auto rounded-lg bg-black p-3 text-xs text-green-300">
-                {JSON.stringify(result.payload, null, 2)}
-              </pre>
-            </>
+            <a className="secondary jump" href="#preview">{result ? "Read the brief" : "View draft"}</a>
           )}
-        </section>
-      </div>
-    </main>
+        </div>
+        <div className="desk">
+          <section className="editor" id="editor" aria-labelledby="step">
+            <ol className="tabs" aria-label="Intake progress">
+              {["Workflow", "Contact", "Review"].map((label, index) => (
+                <li key={label} aria-current={step === index + 1 ? "step" : undefined}>
+                  <span>{index + 1}</span>{label}
+                </li>
+              ))}
+            </ol>
+            <h2 id="step" tabIndex={-1} ref={heading}>
+              {step === 1 ? "Map the work" : step === 2 ? "Add a sample contact" : "Your brief is ready"}
+            </h2>
+            {!result ? (
+              <form autoComplete="off" onSubmit={advance} noValidate>
+                {step === 1 ? (
+                  <>
+                    {prompts.map(({ key, label, hint, min }) => (
+                      <div key={key}>
+                        <div className="line">
+                          <label htmlFor={key}>{label}</label>
+                          <span className="count">{clean(form[key]).length < min ? min + " characters min." : "Ready"}</span>
+                        </div>
+                        <textarea {...field(key)} required rows={key === "currentWorkflow" ? 3 : 2} placeholder={hint} value={form[key]} onChange={e => edit(key, e.target.value)}/>
+                        {error(key)}
+                      </div>
+                    ))}
+                    <div className="pair">
+                      <div>
+                        <label htmlFor="industry">Industry</label>
+                        <select {...field("industry")} required value={form.industry} onChange={e => edit("industry", e.target.value)}>
+                          <option value="">Select an industry</option>
+                          {industries.map(value => <option key={value}>{value}</option>)}
+                        </select>
+                        {error("industry")}
+                      </div>
+                      <div>
+                        <label htmlFor="urgency">Urgency</label>
+                        <select id="urgency" value={form.urgency} onChange={e => edit("urgency", e.target.value as Urgency)}>
+                          <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <label htmlFor="fullName">Full name</label>
+                      <input {...field("fullName")} required value={form.fullName} onChange={e => edit("fullName", e.target.value)}/>
+                      {error("fullName")}
+                    </div>
+                    <div>
+                      <label htmlFor="email">Work email</label>
+                      <input {...field("email")} type="email" required placeholder="sample@example.com" value={form.email} onChange={e => edit("email", e.target.value)}/>
+                      {error("email")}
+                    </div>
+                    <div className="pair">
+                      <div>
+                        <label htmlFor="companyName">Company <small>(optional)</small></label>
+                        <input id="companyName" value={form.companyName} onChange={e => edit("companyName", e.target.value)}/>
+                      </div>
+                      <div>
+                        <label htmlFor="teamSize">Team size <small>(optional)</small></label>
+                        <select id="teamSize" value={form.teamSize} onChange={e => edit("teamSize", e.target.value)}>
+                          <option value="">Select size</option>
+                          {["1", "2-10", "11-50", "51-200", "200+"].map(value => <option key={value}>{value}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="phone">Phone <small>(optional)</small></label>
+                      <input type="tel" id="phone" value={form.phone} onChange={e => edit("phone", e.target.value)}/>
+                    </div>
+                    <div>
+                      <label className="check">
+                        <input {...field("consent")} required type="checkbox" checked={form.consent} onChange={e => edit("consent", e.target.checked)}/>
+                        Simulate permission to follow up with this fictional contact.
+                      </label>
+                      {error("consent")}
+                    </div>
+                  </>
+                )}
+                <div className="actions">
+                  {step === 2 && <button type="button" className="secondary" onClick={() => go(1)}>Back</button>}
+                  <button className="primary" type="submit">{step === 1 ? "Next: contact" : "Generate brief"} <span aria-hidden="true">→</span></button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <p>This is a local preview. No intake was submitted.</p>
+                <div className="first">
+                  <h3>Suggested first step</h3>
+                  <p>{result.firstStep}</p>
+                </div>
+                <details>
+                  <summary>Inspect normalized JSON</summary>
+                  <pre tabIndex={0}>{JSON.stringify(result.payload, null, 2)}</pre>
+                </details>
+                <div className="actions">
+                  <button className="secondary" onClick={() => go(2)}>Edit details</button>
+                  <button className="primary" onClick={() => { setForm(initialState); go(1); }}>Start over</button>
+                </div>
+              </>
+            )}
+          </section>
+          <aside id="preview" aria-label="Workflow summary" tabIndex={-1}>
+            <div className="paper">
+              <div className="line">
+                <span className="stamp">{result ? "Brief" : "Live draft"}</span>
+                <span className="file">WF / 01</span>
+              </div>
+              <h2>{form.industry || "Workflow"} brief</h2>
+              <svg className="route" aria-hidden="true" viewBox="0 0 356 94" fill="none" stroke="currentColor" strokeWidth="2.25">
+                <path strokeDasharray="5 4" d="M57 52H96Q110 52 110 38T124 24H174M201 32H240Q254 32 254 46T268 60H301"/>
+                <g transform="rotate(-9 36 48)">
+                  <path fill="white" d="M14 17H49L60 28V78H14Z"/>
+                  <path d="M49 17V29H60M22 40H49M22 48H49M22 56H39"/>
+                </g>
+                <path d="M164 12H202V22L190 35 202 49V59H164V49L176 35 164 22Z" fill="#ffe381"/>
+                <path d="M157 12H209M157 59H209M172 21H194L183 30Z" fill="currentColor"/>
+                <circle cx="319" cy="57" r="25" fill="currentColor"/>
+                <path stroke="white" strokeWidth="4" d="m306 56 9 9 17-18"/>
+              </svg>
+              <dl>
+                <dt>Current workflow</dt><dd>{clean(form.currentWorkflow) || "Your process will appear here."}</dd>
+                <dt>Bottleneck</dt><dd>{clean(form.biggestBottleneck) || "Where the work gets stuck."}</dd>
+                <dt>Target outcome</dt><dd>{clean(form.desiredOutcome) || "The change you want to see."}</dd>
+              </dl>
+              <div className="line foot"><span>Urgency</span><strong>{form.urgency}</strong></div>
+            </div>
+            <a href="#editor" className="back">{result ? "Back to review" : "Back to form"}</a>
+          </aside>
+        </div>
+      </main>
+    </>
   );
 }
