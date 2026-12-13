@@ -1,0 +1,277 @@
+.page {
+  --night: #090f17;
+  --line: #2b3a49;
+  --cream: #fff4dc;
+  --apricot: #ffb479;
+  --muted: #bdcddd;
+  --side: clamp(1.125rem, 5vw, 4.5rem);
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: 0 var(--side) 3rem;
+  background: var(--night);
+  color: var(--cream);
+  overflow-wrap: anywhere;
+}
+.page :focus-visible { outline: 3px solid var(--apricot); outline-offset: 4px }
+.page :target { scroll-margin-top: 1.5rem }
+.mast, .brand, .intro, .stages label, .scans, .scans div, .stub, .review {
+  display: flex;
+  align-items: center;
+}
+.mast {
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem var(--side);
+  margin-inline: calc(-1 * var(--side));
+  border-bottom: 1px solid var(--line);
+}
+.brand { gap: .65rem; font-size: 1.64rem; letter-spacing: -.055em; font-weight: 760 }
+.mast nav {
+  position: static;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.mast nav > div { min-width: 0; gap: clamp(.75rem, 2.5vw, 2.5rem); flex-wrap: wrap }
+.mast nav a {
+  color: var(--muted);
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: .58rem 0;
+  font-weight: 550;
+}
+.mast nav a:hover, .mast nav a[aria-current] { color: var(--apricot); box-shadow: inset 0 -2px; transform: none }
+
+.intro { justify-content: space-between; gap: 1.5rem; padding: clamp(2rem, 3.4vw, 3.2rem) 0 1.75rem }
+.kicker, .stub, .stamp, .output h3 {
+  font: 650 .78rem/1.4 var(--font-app-mono);
+  text-transform: uppercase;
+  letter-spacing: .09em;
+}
+.kicker { color: var(--apricot) }
+.intro h1 {
+  margin-top: .65rem;
+  font-size: clamp(2.5rem, 5.3vw, 4.9rem);
+  line-height: 1;
+  font-weight: 670;
+  letter-spacing: -.065em;
+}
+.lead { width: 36%; color: var(--muted); line-height: 1.55 }
+.lead a, .guide a { color: var(--apricot); font-size: .93rem; font-weight: 600 }
+.lead a, .guide > div:first-child a { display: inline-block; margin-top: .65rem }
+.lead a:hover, .guide a { text-decoration: underline; text-underline-offset: .22em }
+
+.exercise { --sky: #3d517b; --horizon: #fc9762 }
+.exercise, .exercise * { transition-property: none }
+.exercise:has([value="depot"]:checked) { --sky: #166586; --horizon: #83d5da }
+.exercise fieldset { min-width: 0 }
+.exercise label { position: relative; cursor: pointer }
+.exercise label:has(:focus-visible) { outline: 3px solid var(--cream); outline-offset: 3px; z-index: 1 }
+.stages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+.stages label {
+  gap: .7rem;
+  justify-content: center;
+  min-height: 4.25rem;
+  padding: .5rem .1rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.stages svg, .review svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.stages label:hover { color: var(--cream); background: #131e2c }
+.stages label:has(:checked) { color: var(--apricot); box-shadow: inset 0 -3px; background: #1b1c21 }
+
+.board { display: grid; grid-template-columns: minmax(0, 1.26fr) minmax(0, 1fr) }
+.left { display: flex; flex-direction: column; background: #101927 }
+.depot {
+  width: 100%;
+  height: auto;
+  flex: 1 0 auto;
+  background: linear-gradient(var(--sky) 50%, #101927 50%);
+}
+.scans {
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem clamp(1.25rem, 2.2vw, 2rem) 1.4rem;
+  font-weight: 600;
+}
+.scans div {
+  padding: .25rem;
+  border-radius: .55rem;
+  border: 1px solid #5b6f87;
+  background: #0a111c;
+}
+.scans label {
+  min-width: 7rem;
+  text-align: center;
+  padding: .72rem 1rem;
+  font-size: .93rem;
+  line-height: 1.3;
+  color: var(--muted);
+  border-radius: .3rem;
+}
+.scans label:hover { color: var(--cream) }
+.scans label:has(:checked) { background: var(--apricot); color: #211407 }
+.scans label:has([value="depot"]:checked) { background: #92e5d5; color: #0c2529 }
+
+/* Native groups keep the exercise usable before hydration and with scripts disabled.
+   Older engines without :has show the complete walkthrough instead of hiding it. */
+@supports selector(:has(*)) {
+  /* Stack the alternatives so the switch doesn't move as the copy wraps. */
+  .result, .step { display: grid }
+  .step { grid-area: 1 / 1; align-content: start; visibility: hidden }
+  .step [data-scan] { grid-area: 2 / 1 }
+  .exercise:has([value="missing"]:checked) [data-scan="depot"],
+  .exercise:has([value="depot"]:checked) [data-scan="missing"] { visibility: hidden }
+  .exercise:has([value="Capture"]:checked) [data-step="Capture"],
+  .exercise:has([value="Decide"]:checked) [data-step="Decide"],
+  .exercise:has([value="Execute"]:checked) [data-step="Execute"],
+  .exercise:has([value="Monitor"]:checked) [data-step="Monitor"],
+  .exercise:has([value="Report"]:checked) [data-step="Report"] { visibility: visible }
+}
+
+.ticket {
+  --ink: #172333;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.2rem;
+  background: #fff1d8;
+  color: var(--ink);
+  padding: clamp(1.35rem, 2.5vw, 2.25rem) clamp(1.5rem, 3vw, 2.8rem);
+}
+.ticket::before, .ticket::after {
+  content: "";
+  position: absolute;
+  width: 1.4rem;
+  height: 1.4rem;
+  background: var(--night);
+  border-radius: 50%;
+  left: -.7rem;
+}
+.ticket::before { top: -.7rem }
+.ticket::after { bottom: -.7rem }
+.stub {
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px dashed #988f7e;
+  padding-bottom: 1rem;
+  font-size: .88rem;
+}
+.barcode {
+  display: block;
+  width: 6.5rem;
+  height: 1.65rem;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px,
+    var(--ink) 5px 6px, transparent 6px 8px, var(--ink) 8px 12px, transparent 12px 15px,
+    var(--ink) 15px 16px, transparent 16px 17px, var(--ink) 17px 19px, transparent 19px 21px);
+}
+.stamp { color: #994017 }
+.step h2 {
+  margin: .5rem 0 .7rem;
+  font-size: clamp(1.65rem, 2.6vw, 2.35rem);
+  line-height: 1.07;
+  font-weight: 690;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.step p { line-height: 1.55 }
+.output { margin-top: 1.35rem; padding-left: 1rem; border-left: 3px solid #bb5328 }
+.output h3 { color: #525148; font-size: .74rem }
+.output p { font-size: .95rem; margin-top: .3rem; font-weight: 550; white-space: pre-line }
+.review {
+  gap: .6rem;
+  padding-top: 1rem;
+  border-top: 1px dashed #988f7e;
+  color: #374253;
+  font-size: .85rem;
+  font-weight: 550;
+}
+
+.guide {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 3rem;
+  margin-top: clamp(3.2rem, 6vw, 6rem);
+  padding-block: 3rem;
+  border-top: 1px solid var(--line);
+}
+.guide h2 { font-size: clamp(1.75rem, 3vw, 2.9rem); letter-spacing: -.05em; line-height: 1.08; font-weight: 650; margin: .6rem 0 }
+.guide > div:first-child { align-self: start }
+@media (min-width: 841px) and (min-height: 35rem) {
+  .guide > div:first-child { position: sticky; top: 2rem }
+}
+.copy { max-width: 69ch; line-height: 1.72; color: var(--muted); font-size: 1.04rem }
+.copy > * + * { margin-top: .8rem }
+.copy h3 {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  font-weight: 650;
+  color: var(--cream);
+  font-size: 1.45rem;
+  letter-spacing: -.03em;
+  line-height: 1.25;
+}
+.copy hr { display: none }
+.copy strong { color: var(--cream) }
+.copy ul { padding-left: 1.2rem; list-style: square }
+.copy li + li { margin-top: .4rem }
+.copy li::marker { color: var(--apricot) }
+.copy a { font-size: inherit }
+
+@media (max-width: 1050px) {
+  .lead { width: 42%; font-size: .94rem }
+  .scans label { min-width: 6rem; padding-inline: .7rem }
+  .board { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) }
+}
+@media (max-width: 840px) {
+  .mast { flex-wrap: wrap; gap: .5rem; padding-block: .8rem .25rem }
+  .mast nav { width: 100% }
+  .mast nav > div { justify-content: space-between; gap: .2rem .7rem }
+  .mast nav a { font-size: .85rem }
+  .intro { display: block; padding: 1.7rem 0 1.2rem }
+  .intro h1 { font-size: clamp(2.1rem, 8.6vw, 3.6rem) }
+  .lead { width: 100%; max-width: 58ch; margin-top: .75rem }
+  .stages label { flex-direction: column; gap: .28rem; font-size: clamp(.72rem, 2.65vw, .95rem); min-height: 4rem }
+  .guide { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block: 2rem }
+  .scans { justify-content: center; gap: .65rem; padding-inline: .5rem }
+  .ticket { padding: 1.2rem; gap: 1rem }
+  .step p { font-size: .94rem }
+  .step .stamp { font-size: .75rem }
+}
+@media (max-width: 740px) {
+  .board { grid-template-columns: minmax(0, 1fr) }
+  .ticket::before, .ticket::after { top: -.7rem }
+  .ticket::after { left: auto; right: -.7rem }
+}
+@media (max-width: 480px) {
+  .scans { justify-content: center; gap: .6rem; font-size: .88rem; padding: .5rem .5rem 1rem }
+  .scans label { min-width: 0; padding: .75rem .8rem; font-size: .86rem }
+  .copy { font-size: .96rem }
+  .output { margin-top: 1rem }
+}
+@media (max-width: 365px) {
+  .mast nav a { font-size: .74rem }
+  .mast nav > div { gap: 0 .28rem }
+}
+@media (forced-colors: active) {
+  .exercise label:has(:checked) { outline: 2px solid Highlight; outline-offset: -4px }
+}
